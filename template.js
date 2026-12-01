@@ -34,8 +34,8 @@ function permissions(){
  ['addTenWeeks',on&&hasProject&&weeks.length<(currentProject()?.planned_weeks||0)],['editWeek',on&&hasWeek],
  ['deleteWeek',on&&hasWeek],['addTask',on&&hasWeek]
  ])$(id).disabled=!ok;
- $('weekEvidenceManage').hidden=!(user&&editor&&hasWeek);
  $('weekEvidenceManage').disabled=!(on&&hasWeek);
+ $('weekEvidenceAccess').textContent=!ready?'กำลังโหลดข้อมูลหรือเชื่อมต่อไม่สำเร็จ':!user?'เข้าสู่ระบบด้วยบัญชี Editor เพื่อเลือกลบรูปหลายรูป':!editor?'บัญชีนี้เป็น Viewer · เฉพาะ Editor ที่ลบรูปได้':busy?'กำลังดำเนินการ กรุณารอสักครู่':!hasWeek?'เลือกสัปดาห์เพื่อจัดการรูป':'เลือกลบหลายรูปหรือลบทั้งหมดเฉพาะสัปดาห์นี้ได้';
  if(!(user&&editor)&&$('weekEvidenceDialog').open&&!galleryDeleting)$('weekEvidenceDialog').close();
  $('loginForm').hidden=Boolean(user);$('signedIn').hidden=!user;
  $('passwordForm').hidden=!(user&&passwordFlow);
@@ -223,7 +223,11 @@ async function load(){
   const p=accepted(await db.from(P).select('id,name,description,planned_weeks,slug,created_at').order('created_at',{ascending:false}).limit(200));
   if(ticket!==request)return;projects=p||[];
   if(!currentProject())projectId=projects.find(p=>p.slug==='coopconnect-original')?.id||projects[0]?.id||'';
-  history.replaceState(null,'',location.pathname+(projectId?'?project='+encodeURIComponent(projectId):''));
+  // Retain explicit cache-busting parameters, but do not retain auth callbacks/tokens.
+  const currentParams=new URLSearchParams(location.search), nextParams=new URLSearchParams();
+  for(const key of ['v','build'])if(currentParams.has(key))nextParams.set(key,currentParams.get(key));
+  if(projectId)nextParams.set('project',projectId);
+  history.replaceState(null,'',location.pathname+(nextParams.size?'?'+nextParams.toString():''));
   const w=projectId?accepted(await db.from(W).select('*').eq('project_id',projectId).order('position',{ascending:true}).limit(500)):[];
   if(ticket!==request)return;weeks=w||[];
   if(!currentWeek())weekId=weeks[0]?.id||'';
@@ -664,5 +668,7 @@ $('weekEvidenceRefresh').addEventListener('click',()=>{if(!galleryDeleting&&!gal
 $('weekEvidenceDeleteSelected').addEventListener('click',()=>void removeGallery(false));
 $('weekEvidenceDeleteAll').addEventListener('click',()=>void removeGallery(true));
 
+$('releaseRuntime').dataset.ready='true';
+$('releaseRuntime').textContent='โหลด JavaScript เวอร์ชัน v2 แล้ว';
 void start();
 })();

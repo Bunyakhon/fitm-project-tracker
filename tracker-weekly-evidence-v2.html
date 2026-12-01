@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d38">
+  <meta name="description" content="FITM Project Tracker — ติดตามความคืบหน้า จัดการงาน และแผนพัฒนาโครงการในพื้นที่เดียว">
+  <title>FITM — Project Tracker · CoopConnect</title>
+  <link rel="stylesheet" href="styles.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="template.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="ui-refresh.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="project-insights-v2.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="task-details-v3.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="public-comments.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="comment-center.css?v=weekly-evidence-v2-20261201">
+</head>
+<body>
+<a class="skip-link" href="#workspace">ข้ามไปยังรายการงาน</a>
+<main class="shell">
+  <header class="hero">
+    <div class="eyebrow">FITM · PROJECT TRACKER</div>
+    <div class="tracker-release"><strong>เวอร์ชัน 2026.12.01 · Weekly Evidence v2</strong><span id="releaseRuntime" role="status">กำลังโหลดสคริปต์เวอร์ชันใหม่…</span></div>
+    <h1>บริหารโปรเจกต์อย่างเป็นระบบ เห็นความคืบหน้าได้ในที่เดียว</h1>
+    <p>วางแผนงานรายสัปดาห์ ติดตามสถานะ และเก็บหลักฐานการทำงานร่วมกัน เริ่มต้นจาก CoopConnect 68 ข้อ หรือสร้างโปรเจกต์ใหม่ตามเป้าหมายของทีม</p>
+  </header>
+
+  <section class="cloud-panel" aria-label="การเชื่อมต่อและสิทธิ์การใช้งาน">
+    <div class="cloud-header">
+      <strong id="connection" role="status" aria-live="polite">กำลังเชื่อมต่อ Supabase…</strong>
+      <span>ทุกคนดูความคืบหน้าได้ · ผู้ได้รับสิทธิ์ Editor จึงจะจัดการงานได้</span>
+    </div>
+    <form id="loginForm" class="cloud-form">
+      <label>อีเมล<input id="loginEmail" type="email" autocomplete="email" required></label>
+      <label>รหัสผ่าน<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit">เข้าสู่ระบบ</button>
+      <button type="button" id="resetPassword" class="btn">ขอลิงก์ตั้งรหัสผ่าน</button>
+    </form>
+    <div id="signedIn" hidden>
+      <span id="whoami"></span> <span id="editorRole"></span>
+      <button id="logout" type="button" class="btn">ออกจากระบบ</button>
+    </div>
+
+    <form id="passwordForm" class="cloud-form" hidden>
+      <label>ตั้งรหัสผ่านใหม่ (8 ตัวอักษรขึ้นไป)
+        <input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+      <label>ยืนยันรหัสผ่านใหม่
+        <input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+      <button type="submit" class="btn primary">บันทึกรหัสผ่าน</button>
+    </form>
+    <button type="button" id="togglePassword" class="btn" hidden>ตั้ง/เปลี่ยนรหัสผ่าน</button>
+    <button type="button" id="openCommentCenter" class="btn" hidden>🔔 Comment Center / ความคิดเห็น <span id="ccNotification" aria-live="polite">…</span></button>
+    <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel project-toolbar" aria-label="โปรเจกต์">
+    <div class="section-heading compact"><div><span class="section-kicker">CURRENT PROJECT</span><h2>พื้นที่ทำงานของทีม</h2></div><p>เลือกโปรเจกต์ที่ต้องการติดตามหรือเริ่มโปรเจกต์ใหม่</p></div>
+    <div class="project-toolbar-main">
+      <label>เลือกโปรเจกต์
+        <select id="projectSelect" aria-label="เลือกโปรเจกต์"></select>
+      </label>
+      <button id="toggleProject" type="button" class="btn primary" disabled>+ สร้างโปรเจกต์ใหม่</button>
+      <button id="renameProject" type="button" class="btn" disabled>แก้ไขชื่อโปรเจกต์</button>
+    </div>
+    <form id="projectForm" class="editor-form" hidden>
+      <h3 id="projectFormTitle">สร้างโปรเจกต์ใหม่</h3>
+      <label>ชื่อโปรเจกต์ <input id="projectName" maxlength="120" required placeholder="เช่น FITM Internship Project"></label>
+      <label>จำนวนสัปดาห์ที่ต้องการ
+        <input id="projectWeeks" type="number" min="1" max="104" value="10" required>
+      </label>
+      <label>คำอธิบาย <textarea id="projectDescription" maxlength="2000" placeholder="อธิบายเป้าหมายของโปรเจกต์"></textarea></label>
+      <p class="intro">เมื่อกดสร้าง ระบบจะเตรียมสัปดาห์ว่างตามจำนวนที่เลือกให้ทันที จากนั้นกรอกรายละเอียดแต่ละสัปดาห์และข้อกำหนดได้เอง</p>
+      <div class="actions"><button class="btn primary" type="submit" id="saveProject">บันทึกโปรเจกต์</button><button class="btn" id="cancelProject" type="button">ยกเลิก</button></div>
+    </form>
+    <p class="intro" id="projectSummary">เริ่มต้นโดยเลือกหรือสร้างโปรเจกต์ใหม่</p>
+  </section>
+
+  <div class="section-heading"><div><span class="section-kicker">OVERVIEW</span><h2>ภาพรวมความคืบหน้า</h2></div><p>สรุปสถานะงานของโปรเจกต์ที่เลือก</p></div>
+  <section class="summary" aria-label="ความคืบหน้าของโปรเจกต์">
+    <div class="stat"><small>สัปดาห์ทั้งหมด</small><strong id="weekCount">0</strong><span class="sub">สัปดาห์</span></div>
+    <div class="stat"><small>งานทั้งหมด</small><strong id="totalCount">0</strong><span class="sub">ข้อ</span></div>
+    <div class="stat"><small>ยังไม่เริ่ม</small><strong id="notStarted">0</strong><span class="sub">ข้อ</span></div>
+    <div class="stat"><small>กำลังดำเนินการ</small><strong id="inProgress">0</strong><span class="sub">ข้อ</span></div>
+    <div class="stat"><small>เสร็จแล้ว</small><strong id="completed">0</strong><span class="sub">ข้อ</span></div>
+    <div class="stat"><small>ความคืบหน้ารวม</small><strong id="overallProgress">0%</strong><span class="sub">เทียบจากข้อที่เสร็จแล้ว</span></div>
+  </section>
+
+  <section class="insights-panel" aria-labelledby="insightsHeading">
+    <div class="insights-heading">
+      <div>
+        <span class="section-kicker">PROJECT INSIGHTS</span>
+        <h3 id="insightsHeading">วิเคราะห์ความคืบหน้าโปรเจกต์</h3>
+        <p>ข้อมูลทุกกราฟคำนวณจากสถานะงานจริง และอัปเดตเมื่อเลือกโปรเจกต์หรือเปลี่ยนสถานะ</p>
+      </div>
+      <span class="insights-live"><span class="insights-live-dot" aria-hidden="true"></span>ภาพรวมโปรเจกต์ที่เลือก</span>
+    </div>
+    <div class="insights-grid">
+      <div class="insight-card donut-card">
+        <div class="insight-card-heading">
+          <span class="insight-kicker">OVERALL COMPLETION</span>
+          <h4>เปอร์เซ็นต์งานที่เสร็จแล้ว</h4>
+        </div>
+        <div class="donut-stage">
+          <div id="projectDonut" class="project-donut" role="img" aria-label="ยังไม่มีข้อมูลความคืบหน้า">
+            <div class="donut-center" aria-hidden="true">
+              <span>ความคืบหน้ารวม</span>
+              <strong id="projectDonutPercent">0%</strong>
+              <small id="projectDonutCount">เสร็จแล้ว 0 จาก 0 งาน</small>
+            </div>
+          </div>
+        </div>
+        <p class="insight-hint">คิดจากจำนวนงานที่เสร็จสมบูรณ์ เทียบกับงานทั้งหมดของโปรเจกต์</p>
+      </div>
+
+      <div class="insight-card breakdown-card">
+        <div class="insight-card-heading">
+          <span class="insight-kicker">STATUS DISTRIBUTION</span>
+          <h4>สัดส่วนสถานะงาน</h4>
+        </div>
+        <div class="breakdown-overview">
+          <strong id="chartTotalTasks">0</strong>
+          <span>งานทั้งหมดในโปรเจกต์</span>
+        </div>
+        <div class="breakdown-items">
+          <div class="breakdown-item">
+            <div class="breakdown-label">
+              <span><i class="status-dot not-started-dot" aria-hidden="true"></i>ยังไม่เริ่ม</span>
+              <strong id="chartNotStarted">0 งาน · 0%</strong>
+            </div>
+            <div class="breakdown-track"><span class="breakdown-fill not-started-fill" id="barNotStarted"></span></div>
+          </div>
+          <div class="breakdown-item">
+            <div class="breakdown-label">
+              <span><i class="status-dot in-progress-dot" aria-hidden="true"></i>กำลังดำเนินการ</span>
+              <strong id="chartInProgress">0 งาน · 0%</strong>
+            </div>
+            <div class="breakdown-track"><span class="breakdown-fill in-progress-fill" id="barInProgress"></span></div>
+          </div>
+          <div class="breakdown-item">
+            <div class="breakdown-label">
+              <span><i class="status-dot completed-dot" aria-hidden="true"></i>เสร็จแล้ว</span>
+              <strong id="chartCompleted">0 งาน · 0%</strong>
+            </div>
+            <div class="breakdown-track"><span class="breakdown-fill completed-fill" id="barCompleted"></span></div>
+          </div>
+        </div>
+        <p class="insight-hint">สีของกราฟโดนัทและแถบสถานะใช้ความหมายเดียวกัน</p>
+      </div>
+
+      <div class="insight-card weekly-card">
+        <div class="insight-card-heading">
+          <span class="insight-kicker">WEEKLY PROGRESS</span>
+          <h4>ความคืบหน้ารายสัปดาห์</h4>
+        </div>
+        <div id="weeklyProgressChart" class="weekly-progress-chart" role="list" aria-label="กราฟความคืบหน้ารายสัปดาห์">
+          <p class="weekly-empty">กำลังโหลดข้อมูลสัปดาห์…</p>
+        </div>
+        <p class="insight-hint">แต่ละแถบแสดงเปอร์เซ็นต์งานที่เสร็จแล้วของสัปดาห์นั้น</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <aside class="panel sidebar">
+      <div class="sidebar-heading"><strong>สัปดาห์ของโปรเจกต์</strong><button class="btn primary" id="addWeek" type="button" disabled>+ เพิ่มสัปดาห์</button></div>
+      <p class="intro">เพิ่มชื่อสัปดาห์ เป้าหมาย งานที่ทำร่วมกัน และผลส่งมอบในรูปแบบเดียวกับ Tracker เดิม</p>
+      <nav id="weeks" class="weeks" aria-label="รายการสัปดาห์"></nav>
+      <button id="addTenWeeks" class="btn" type="button" disabled>เติมสัปดาห์ว่างตามจำนวนที่กำหนด</button>
+    </aside>
+
+    <section class="panel" id="workspace" tabindex="-1" aria-label="รายละเอียดงานในสัปดาห์">
+      <div id="emptyProject" class="empty">โปรดเลือกหรือสร้างโปรเจกต์ใหม่</div>
+      <div id="weekArea" hidden>
+        <div class="headline">
+          <div><h2 id="weekTitle"></h2><p class="intro" id="weekSummary"></p></div>
+          <span class="chip progress-chip" id="weekProgress">0%</span>
+        </div>
+        <div class="week-plan">
+          <p><strong>เป้าหมาย:</strong> <span id="weekGoal"></span></p>
+          <p><strong>งานที่ทำร่วมกัน:</strong> <span id="weekTogether"></span></p>
+          <p><strong>ผลส่งมอบ:</strong> <span id="weekDeliverable"></span></p>
+        </div>
+        <div class="bar"><span id="weekBar" style="width:0%"></span></div>
+        <div class="actions inline-editor">
+          <button type="button" class="btn" id="editWeek" disabled>แก้ไขสัปดาห์</button>
+          <button type="button" class="btn danger" id="deleteWeek" disabled>ลบสัปดาห์</button>
+          <button type="button" class="btn primary" id="addTask" disabled>+ เพิ่มข้อ / งาน</button>
+          <button type="button" class="btn primary week-evidence-manage" id="weekEvidenceManage" aria-describedby="weekEvidenceAccess" disabled>จัดการ / ลบรูปหลักฐาน</button>
+        </div>
+        <p id="weekEvidenceAccess" class="evidence-note week-evidence-access" role="status">เข้าสู่ระบบด้วยบัญชี Editor เพื่อเลือกและลบรูปหลายรูปในสัปดาห์นี้</p>
+        <div class="task-section-heading"><div><span class="section-kicker">TASK BOARD</span><h3>รายการงานในสัปดาห์นี้</h3></div><p>ค้นหา กรอง และอัปเดตงานตามสิทธิ์ของคุณ</p></div>
+        <div class="toolbar">
+          <input id="search" type="search" aria-label="ค้นหางาน" placeholder="ค้นหาเลขข้อ หัวข้องาน หรือรายละเอียด...">
+          <select id="statusFilter" aria-label="กรองสถานะ">
+            <option value="all">ทุกสถานะ</option>
+            <option value="not_started">ยังไม่เริ่ม</option>
+            <option value="in_progress">กำลังดำเนินการ</option>
+            <option value="completed">เสร็จแล้ว</option>
+          </select>
+          <select id="roleFilter" aria-label="กรองบทบาท"><option value="all">ทุกบทบาท</option></select>
+          <button type="button" id="expand" class="btn primary">ขยายรายละเอียดทั้งหมด</button>
+        </div>
+        <div id="tasks"></div>
+      </div>
+    </section>
+  </div>
+
+    <dialog id="weekEvidenceDialog" class="modal week-evidence-modal" aria-labelledby="weekEvidenceTitle">
+    <div class="week-evidence-header"><h2 id="weekEvidenceTitle">จัดการรูปหลักฐาน</h2><button id="weekEvidenceClose" class="btn" type="button">ปิด</button></div>
+    <p class="evidence-note">รวมรูปจากทุกงานในสัปดาห์นี้ ไม่ขึ้นกับตัวกรองงาน การลบรูปเป็นการลบถาวร แต่ไม่ลบงาน สถานะ หรือโน้ต</p>
+    <div class="week-evidence-toolbar">
+      <strong id="weekEvidenceCount" aria-live="polite">เลือก 0 / 0 รูป</strong>
+      <button id="weekEvidenceSelectAll" class="btn" type="button" disabled>เลือกทั้งหมด</button>
+      <button id="weekEvidenceClear" class="btn" type="button" disabled>ยกเลิกการเลือก</button>
+      <button id="weekEvidenceRefresh" class="btn" type="button" disabled>รีเฟรช</button>
+    </div>
+    <div class="week-evidence-toolbar">
+      <button id="weekEvidenceDeleteSelected" class="btn danger" type="button" disabled>ลบรูปที่เลือก</button>
+      <button id="weekEvidenceDeleteAll" class="btn danger" type="button" disabled>ลบรูปทั้งหมดในสัปดาห์</button>
+    </div>
+    <p id="weekEvidenceMessage" class="feedback" role="status" aria-live="polite"></p>
+    <div id="weekEvidenceGrid" class="week-evidence-grid"></div>
+  </dialog>
+
+  <dialog id="weekDialog" class="modal">
+    <form id="weekForm">
+      <h2 id="weekDialogTitle">เพิ่มสัปดาห์</h2>
+      <label>ชื่อสัปดาห์ <input name="title" maxlength="160" required placeholder="ระบบบัญชีผู้ใช้และข้อมูลพื้นฐาน"></label>
+      <label>เป้าหมาย <textarea name="goal" maxlength="3000"></textarea></label>
+      <label>งานที่ทำร่วมกัน <textarea name="together" maxlength="3000"></textarea></label>
+      <label>ผลส่งมอบ <textarea name="deliverable" maxlength="3000"></textarea></label>
+      <div class="actions"><button type="submit" class="btn primary">บันทึกสัปดาห์</button><button type="button" class="btn" data-close="weekDialog">ยกเลิก</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="taskDialog" class="modal">
+    <form id="taskForm">
+      <h2 id="taskDialogTitle">เพิ่มข้อ / งาน</h2>
+      <label>สัปดาห์ <select name="week_id" required></select></label>
+      <label>เลขข้ออ้างอิง (กรอกเองได้) <input name="reference" maxlength="100" placeholder="เช่น 2.3.1.1 ข้อที่ 1"></label>
+      <label>หัวข้อเต็ม <input name="title" maxlength="250" required></label>
+      <label>บทบาท <input name="role" maxlength="150" placeholder="เช่น นักศึกษาสหกิจศึกษา"></label>
+      <label>รายละเอียดขอบเขตแบบเต็ม <textarea name="description" maxlength="15000" rows="6"></textarea></label>
+      <label>รายการย่อยในข้อกำหนด (หนึ่งรายการต่อบรรทัด) <textarea name="details" rows="4" placeholder="เช่น ชื่อ-นามสกุล&#10;อีเมล&#10;เบอร์โทรศัพท์"></textarea></label>
+      <label>สถานะเริ่มต้น <select name="status"><option value="not_started">ยังไม่เริ่ม</option><option value="in_progress">กำลังดำเนินการ</option><option value="completed">เสร็จแล้ว</option></select></label>
+      <div class="actions"><button class="btn primary" type="submit">บันทึกข้อ / งาน</button><button class="btn" type="button" data-close="taskDialog">ยกเลิก</button></div>
+    </form>
+  </dialog>
+  <dialog id="commentCenterDialog" class="modal cc-center" aria-labelledby="ccTitle">
+    <div class="cc-center-header"><div><span class="section-kicker">COMMENT CENTER</span><h2 id="ccTitle">ศูนย์จัดการความคิดเห็น</h2><p>รวมความคิดเห็นจากทุกโปรเจกต์และสัปดาห์</p></div><button id="ccClose" class="btn" type="button">ปิด</button></div>
+    <div class="cc-stats"><div><small>ทั้งหมด</small><strong id="ccAll">0</strong></div><div><small>ยังไม่ได้อ่าน</small><strong id="ccUnread">0</strong></div><div><small>อ่านแล้ว</small><strong id="ccRead">0</strong></div></div>
+    <label>ค้นหาความคิดเห็น<input id="ccSearch" type="search" placeholder="ชื่อ หัวข้องาน หรือข้อความ…"></label>
+    <div class="cc-filters"><label>โปรเจกต์<select id="ccProject"><option value="all">ทุกโปรเจกต์</option></select></label><label>สัปดาห์<select id="ccWeek"><option value="all">ทุกสัปดาห์</option></select></label><label>สถานะการอ่าน<select id="ccFilter"><option value="all">ทั้งหมด</option><option value="unread">ยังไม่ได้อ่าน</option><option value="read">อ่านแล้ว</option></select></label></div>
+    <div class="cc-toolbar"><span id="ccResult"></span><button class="btn" id="ccRefresh" type="button">รีเฟรช</button><button class="btn primary" id="ccMarkAll" type="button">อ่านทั้งหมดแล้ว</button></div>
+    <p id="commentCenterFeedback" role="status"></p><div id="ccCenterList" class="cc-center-list"></div>
+    <button id="ccMore" class="btn" type="button" hidden>แสดงเพิ่มเติม</button><div id="ccCenterComposer"></div>
+  </dialog>
+  <footer class="footer">FITM Project Tracker · CoopConnect 68 ข้อจากขอบเขตต้นฉบับ + โปรเจกต์ใหม่ที่สร้างเอง · ข้อมูลจาก Supabase</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="comment-center.js?v=weekly-evidence-v2-20261201"></script>
+<script src="template.js?v=weekly-evidence-v2-20261201"></script>
+<script>
+  window.addEventListener('load', () => {
+    const indicator = document.getElementById('releaseRuntime');
+    if (indicator && indicator.dataset.ready !== 'true') {
+      indicator.textContent = 'สคริปต์ไม่พร้อมหรือเป็นเวอร์ชันเก่า · ลอง Ctrl + F5';
+    }
+  });
+</script>
+</body>
+</html>

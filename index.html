@@ -6,19 +6,20 @@
   <meta name="theme-color" content="#101d38">
   <meta name="description" content="FITM Project Tracker — ติดตามความคืบหน้า จัดการงาน และแผนพัฒนาโครงการในพื้นที่เดียว">
   <title>FITM — Project Tracker · CoopConnect</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="template.css?v=weekly-evidence-v1">
-  <link rel="stylesheet" href="ui-refresh.css">
-  <link rel="stylesheet" href="project-insights-v2.css">
-  <link rel="stylesheet" href="task-details-v3.css">
-  <link rel="stylesheet" href="public-comments.css">
-  <link rel="stylesheet" href="comment-center.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="template.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="ui-refresh.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="project-insights-v2.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="task-details-v3.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="public-comments.css?v=weekly-evidence-v2-20261201">
+  <link rel="stylesheet" href="comment-center.css?v=weekly-evidence-v2-20261201">
 </head>
 <body>
 <a class="skip-link" href="#workspace">ข้ามไปยังรายการงาน</a>
 <main class="shell">
   <header class="hero">
     <div class="eyebrow">FITM · PROJECT TRACKER</div>
+    <div class="tracker-release"><strong>เวอร์ชัน 2026.12.01 · Weekly Evidence v2</strong><span id="releaseRuntime" role="status">กำลังโหลดสคริปต์เวอร์ชันใหม่…</span></div>
     <h1>บริหารโปรเจกต์อย่างเป็นระบบ เห็นความคืบหน้าได้ในที่เดียว</h1>
     <p>วางแผนงานรายสัปดาห์ ติดตามสถานะ และเก็บหลักฐานการทำงานร่วมกัน เริ่มต้นจาก CoopConnect 68 ข้อ หรือสร้างโปรเจกต์ใหม่ตามเป้าหมายของทีม</p>
   </header>
@@ -183,8 +184,9 @@
           <button type="button" class="btn" id="editWeek" disabled>แก้ไขสัปดาห์</button>
           <button type="button" class="btn danger" id="deleteWeek" disabled>ลบสัปดาห์</button>
           <button type="button" class="btn primary" id="addTask" disabled>+ เพิ่มข้อ / งาน</button>
-          <button type="button" class="btn" id="weekEvidenceManage" hidden disabled>จัดการ / ลบรูปหลักฐาน</button>
+          <button type="button" class="btn primary week-evidence-manage" id="weekEvidenceManage" aria-describedby="weekEvidenceAccess" disabled>จัดการ / ลบรูปหลักฐาน</button>
         </div>
+        <p id="weekEvidenceAccess" class="evidence-note week-evidence-access" role="status">เข้าสู่ระบบด้วยบัญชี Editor เพื่อเลือกและลบรูปหลายรูปในสัปดาห์นี้</p>
         <div class="task-section-heading"><div><span class="section-kicker">TASK BOARD</span><h3>รายการงานในสัปดาห์นี้</h3></div><p>ค้นหา กรอง และอัปเดตงานตามสิทธิ์ของคุณ</p></div>
         <div class="toolbar">
           <input id="search" type="search" aria-label="ค้นหางาน" placeholder="ค้นหาเลขข้อ หัวข้องาน หรือรายละเอียด...">
@@ -255,7 +257,15 @@
   <footer class="footer">FITM Project Tracker · CoopConnect 68 ข้อจากขอบเขตต้นฉบับ + โปรเจกต์ใหม่ที่สร้างเอง · ข้อมูลจาก Supabase</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script src="comment-center.js?v=2"></script>
-<script src="template.js?v=weekly-evidence-v1"></script>
+<script src="comment-center.js?v=weekly-evidence-v2-20261201"></script>
+<script src="template.js?v=weekly-evidence-v2-20261201"></script>
+<script>
+  window.addEventListener('load', () => {
+    const indicator = document.getElementById('releaseRuntime');
+    if (indicator && indicator.dataset.ready !== 'true') {
+      indicator.textContent = 'สคริปต์ไม่พร้อมหรือเป็นเวอร์ชันเก่า · ลอง Ctrl + F5';
+    }
+  });
+</script>
 </body>
 </html>
