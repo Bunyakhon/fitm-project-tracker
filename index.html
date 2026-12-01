@@ -7,7 +7,7 @@
   <meta name="description" content="FITM Project Tracker — ติดตามความคืบหน้า จัดการงาน และแผนพัฒนาโครงการในพื้นที่เดียว">
   <title>FITM — Project Tracker · CoopConnect</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="template.css">
+  <link rel="stylesheet" href="template.css?v=weekly-evidence-v1">
   <link rel="stylesheet" href="ui-refresh.css">
   <link rel="stylesheet" href="project-insights-v2.css">
   <link rel="stylesheet" href="task-details-v3.css">
@@ -183,6 +183,7 @@
           <button type="button" class="btn" id="editWeek" disabled>แก้ไขสัปดาห์</button>
           <button type="button" class="btn danger" id="deleteWeek" disabled>ลบสัปดาห์</button>
           <button type="button" class="btn primary" id="addTask" disabled>+ เพิ่มข้อ / งาน</button>
+          <button type="button" class="btn" id="weekEvidenceManage" hidden disabled>จัดการ / ลบรูปหลักฐาน</button>
         </div>
         <div class="task-section-heading"><div><span class="section-kicker">TASK BOARD</span><h3>รายการงานในสัปดาห์นี้</h3></div><p>ค้นหา กรอง และอัปเดตงานตามสิทธิ์ของคุณ</p></div>
         <div class="toolbar">
@@ -200,6 +201,23 @@
       </div>
     </section>
   </div>
+
+    <dialog id="weekEvidenceDialog" class="modal week-evidence-modal" aria-labelledby="weekEvidenceTitle">
+    <div class="week-evidence-header"><h2 id="weekEvidenceTitle">จัดการรูปหลักฐาน</h2><button id="weekEvidenceClose" class="btn" type="button">ปิด</button></div>
+    <p class="evidence-note">รวมรูปจากทุกงานในสัปดาห์นี้ ไม่ขึ้นกับตัวกรองงาน การลบรูปเป็นการลบถาวร แต่ไม่ลบงาน สถานะ หรือโน้ต</p>
+    <div class="week-evidence-toolbar">
+      <strong id="weekEvidenceCount" aria-live="polite">เลือก 0 / 0 รูป</strong>
+      <button id="weekEvidenceSelectAll" class="btn" type="button" disabled>เลือกทั้งหมด</button>
+      <button id="weekEvidenceClear" class="btn" type="button" disabled>ยกเลิกการเลือก</button>
+      <button id="weekEvidenceRefresh" class="btn" type="button" disabled>รีเฟรช</button>
+    </div>
+    <div class="week-evidence-toolbar">
+      <button id="weekEvidenceDeleteSelected" class="btn danger" type="button" disabled>ลบรูปที่เลือก</button>
+      <button id="weekEvidenceDeleteAll" class="btn danger" type="button" disabled>ลบรูปทั้งหมดในสัปดาห์</button>
+    </div>
+    <p id="weekEvidenceMessage" class="feedback" role="status" aria-live="polite"></p>
+    <div id="weekEvidenceGrid" class="week-evidence-grid"></div>
+  </dialog>
 
   <dialog id="weekDialog" class="modal">
     <form id="weekForm">
@@ -238,6 +256,6 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script src="comment-center.js?v=2"></script>
-<script src="template.js?v=comment-center-v2"></script>
+<script src="template.js?v=weekly-evidence-v1"></script>
 </body>
 </html>

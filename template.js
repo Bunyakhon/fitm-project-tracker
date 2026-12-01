@@ -34,6 +34,9 @@ function permissions(){
  ['addTenWeeks',on&&hasProject&&weeks.length<(currentProject()?.planned_weeks||0)],['editWeek',on&&hasWeek],
  ['deleteWeek',on&&hasWeek],['addTask',on&&hasWeek]
  ])$(id).disabled=!ok;
+ $('weekEvidenceManage').hidden=!(user&&editor&&hasWeek);
+ $('weekEvidenceManage').disabled=!(on&&hasWeek);
+ if(!(user&&editor)&&$('weekEvidenceDialog').open&&!galleryDeleting)$('weekEvidenceDialog').close();
  $('loginForm').hidden=Boolean(user);$('signedIn').hidden=!user;
  $('passwordForm').hidden=!(user&&passwordFlow);
  $('togglePassword').hidden=!user;
@@ -536,5 +539,130 @@ function changedRealtime(){
  clearTimeout(timer);
  timer=setTimeout(()=>{if(!busy&&!document.querySelector('dialog[open]'))void load();},220);
 }
+
+/* Week-scoped evidence gallery, independent of task search and status filters. */
+let galleryRows=[],gallerySelected=new Set(),galleryScope='',galleryUser='',galleryVersion=0;
+let galleryLoading=false,galleryDeleting=false;
+async function fetchWeekEvidence(scope){
+ const rows=[],size=200;
+ for(let offset=0;;offset+=size){
+  const page=accepted(await db.from(E).select('id,task_id,file_path,file_name,caption,tracker_custom_tasks!inner(week_id,title,reference)').eq('tracker_custom_tasks.week_id',scope).order('id',{ascending:true}).range(offset,offset+size-1))||[];
+  rows.push(...page);
+  if(page.length<size)break;
+ }
+ return rows;
+}
+const galleryAuthorized=()=>Boolean(ready&&editor&&user&&user.id===galleryUser&&weekId===galleryScope);
+function galleryMessage(message,error=false){
+ $('weekEvidenceMessage').textContent=message;
+ $('weekEvidenceMessage').classList.toggle('error',error);
+}
+function galleryControls(){
+ const enabled=galleryAuthorized()&&!galleryLoading&&!galleryDeleting&&!busy;
+ $('weekEvidenceCount').textContent='เลือก '+gallerySelected.size+' / '+galleryRows.length+' รูป';
+ $('weekEvidenceSelectAll').disabled=!enabled||!galleryRows.length||gallerySelected.size===galleryRows.length;
+ $('weekEvidenceClear').disabled=!enabled||!gallerySelected.size;
+ $('weekEvidenceDeleteSelected').disabled=!enabled||!gallerySelected.size;
+ $('weekEvidenceDeleteAll').disabled=!enabled||!galleryRows.length;
+ $('weekEvidenceRefresh').disabled=!enabled;
+ $('weekEvidenceClose').disabled=galleryDeleting;
+ for(const box of $('weekEvidenceGrid').querySelectorAll('input[data-gallery-id]')){
+  box.checked=gallerySelected.has(box.dataset.galleryId);box.disabled=!enabled;
+ }
+}
+function renderGallery(){
+ $('weekEvidenceGrid').innerHTML=galleryRows.map(row=>{
+  const task=row.tracker_custom_tasks||{};
+  return '<label class="week-evidence-card"><span class="week-evidence-choice"><input type="checkbox" data-gallery-id="'+esc(row.id)+'"> เลือกรูป</span>'+
+   '<span class="week-evidence-preview" data-gallery-preview="'+esc(row.id)+'">กำลังโหลดภาพ…</span>'+
+   '<strong>'+esc(row.caption||row.file_name||'รูปหลักฐาน')+'</strong><small>'+esc([task.reference,task.title].filter(Boolean).join(' · '))+'</small></label>';
+ }).join('');
+ galleryControls();
+}
+async function signGallery(version,rows){
+ const previews=new Map([...$('weekEvidenceGrid').querySelectorAll('[data-gallery-preview]')].map(el=>[el.dataset.galleryPreview,el]));
+ for(let i=0;i<rows.length;i+=12){
+  if(version!==galleryVersion||!$('weekEvidenceDialog').open)return;
+  await Promise.all(rows.slice(i,i+12).map(async row=>{
+   let url='';
+   try{const result=await db.storage.from(BUCKET).createSignedUrl(row.file_path,900);url=result.error?'':result.data?.signedUrl||'';}catch(_){}
+   if(version!==galleryVersion||!$('weekEvidenceDialog').open)return;
+   const node=previews.get(row.id);if(!node)return;
+   if(url){const img=document.createElement('img');img.src=url;img.alt=row.caption||row.file_name||'รูปหลักฐาน';img.loading='lazy';node.replaceChildren(img);}
+   else node.textContent='ไม่สามารถเปิดภาพได้';
+  }));
+ }
+}
+async function refreshGallery(message='',isError=false){
+ const version=++galleryVersion;
+ galleryLoading=true;galleryRows=[];gallerySelected.clear();renderGallery();galleryMessage('กำลังโหลดรูปทั้งหมดในสัปดาห์…');
+ try{
+  if(!galleryAuthorized())throw Error('สิทธิ์หรือสัปดาห์เปลี่ยนไป กรุณาปิดและเปิดใหม่');
+  const rows=await fetchWeekEvidence(galleryScope);
+  if(version!==galleryVersion)return;
+  if(!galleryAuthorized())throw Error('สิทธิ์หรือสัปดาห์เปลี่ยนไป');
+  galleryRows=rows;renderGallery();
+  galleryMessage(message||(!rows.length?'สัปดาห์นี้ยังไม่มีรูปหลักฐาน':'เลือกได้หลายรูปจากทุกงานในสัปดาห์นี้'),isError);
+  void signGallery(version,rows);
+ }catch(error){
+  if(version===galleryVersion){galleryRows=[];gallerySelected.clear();renderGallery();galleryMessage('โหลดรูปไม่สำเร็จ: '+error.message,true);}
+ }finally{if(version===galleryVersion){galleryLoading=false;galleryControls();}}
+}
+async function removeGallery(all){
+ if(!canEdit()||!galleryAuthorized()||galleryLoading||galleryDeleting)return;
+ const snapshot=galleryRows.filter(row=>all||gallerySelected.has(row.id));
+ if(!snapshot.length)return;
+ const scope=galleryScope,week=currentWeek();
+ if(!confirm('ยืนยันลบ'+(all?'รูปทั้งหมด':'รูปที่เลือก')+' '+snapshot.length+' รูป จากสัปดาห์ที่ '+week.position+' อย่างถาวร? งานและโน้ตจะไม่ถูกลบ'))return;
+ galleryDeleting=true;busy=true;permissions();galleryControls();
+ let success=0,failures=[],message='',isError=false;
+ try{
+  const fresh=await fetchWeekEvidence(scope),byId=new Map(fresh.map(row=>[row.id,row]));
+  if(!galleryAuthorized()||(all&&fresh.length!==snapshot.length)||snapshot.some(row=>{
+   const latest=byId.get(row.id);
+   return !latest||latest.file_path!==row.file_path||latest.task_id!==row.task_id;
+  }))throw Error('รายการรูปมีการเปลี่ยนแปลง กรุณาตรวจรายการใหม่ก่อนยืนยัน');
+  for(const row of snapshot){
+   if(!galleryAuthorized()){failures.push('สิทธิ์หรือสัปดาห์เปลี่ยนไป');break;}
+   galleryMessage('กำลังลบ '+(success+failures.length+1)+' / '+snapshot.length+' รูป…');
+   try{
+    if(!row.file_path||!row.file_path.startsWith(row.task_id+'/'))throw Error('ตำแหน่งไฟล์ไม่ตรงกับงาน');
+    // Delete via Storage API; retain metadata when Storage reports an error.
+    accepted(await db.storage.from(BUCKET).remove([row.file_path]));
+    affected(await db.from(E).delete().eq('id',row.id).eq('task_id',row.task_id).select('id'));
+    success++;
+   }catch(error){failures.push((row.file_name||row.id)+': '+error.message);}
+  }
+  isError=success!==snapshot.length;
+  message='ลบสำเร็จ '+success+' / '+snapshot.length+' รูป'+(isError?' · บางรูปอาจยังมีข้อมูลค้าง กรุณาตรวจสอบและลองใหม่: '+failures.slice(0,3).join(' | '):'');
+ }catch(error){isError=true;message='ไม่ได้ลบครบ: '+error.message;}
+ finally{
+  try{await load();}catch(error){message+=' · โหลดงานใหม่ไม่สำเร็จ: '+error.message;isError=true;}
+  tell(message,isError);
+  if($('weekEvidenceDialog').open)await refreshGallery(message,isError);
+  galleryDeleting=false;busy=false;render();galleryControls();
+ }
+}
+$('weekEvidenceManage').addEventListener('click',()=>{
+ if(!canEdit()||!currentWeek())return;
+ galleryScope=weekId;galleryUser=user.id;
+ $('weekEvidenceTitle').textContent='จัดการรูปหลักฐาน · สัปดาห์ที่ '+currentWeek().position;
+ $('weekEvidenceDialog').showModal();void refreshGallery();
+});
+$('weekEvidenceClose').addEventListener('click',()=>{if(!galleryDeleting)$('weekEvidenceDialog').close();});
+$('weekEvidenceDialog').addEventListener('cancel',event=>{if(galleryDeleting)event.preventDefault();});
+$('weekEvidenceDialog').addEventListener('close',()=>{galleryVersion++;galleryRows=[];gallerySelected.clear();galleryLoading=false;});
+$('weekEvidenceGrid').addEventListener('change',event=>{
+ const input=event.target.closest('input[data-gallery-id]');
+ if(!input||!galleryAuthorized()||galleryLoading||galleryDeleting||busy||!galleryRows.some(row=>row.id===input.dataset.galleryId))return;
+ if(input.checked)gallerySelected.add(input.dataset.galleryId);else gallerySelected.delete(input.dataset.galleryId);
+ galleryControls();
+});
+$('weekEvidenceSelectAll').addEventListener('click',()=>{if(!galleryAuthorized()||galleryLoading||galleryDeleting||busy)return;gallerySelected=new Set(galleryRows.map(row=>row.id));galleryControls();});
+$('weekEvidenceClear').addEventListener('click',()=>{if(!galleryAuthorized()||galleryLoading||galleryDeleting||busy)return;gallerySelected.clear();galleryControls();});
+$('weekEvidenceRefresh').addEventListener('click',()=>{if(!galleryDeleting&&!galleryLoading)void refreshGallery();});
+$('weekEvidenceDeleteSelected').addEventListener('click',()=>void removeGallery(false));
+$('weekEvidenceDeleteAll').addEventListener('click',()=>void removeGallery(true));
+
 void start();
 })();
