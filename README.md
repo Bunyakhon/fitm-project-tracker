@@ -80,3 +80,11 @@ Supabase Project: `epqbivhfjdnmcwivogah`.
 ## Comment Center v2
 
 ติดตั้งหลัง SQL `PUBLIC_EVIDENCE_COMMENTS.sql` แล้ว: รัน `supabase/COMMENT_CENTER_V2.sql` ใน SQL Editor ก่อน Merge PR เอง. ไม่มีการลบความคิดเห็นเดิม. ผู้เยี่ยมชมอ่าน/ส่ง/ตอบกลับใต้การ์ดงานได้; Editor เห็น Comment Center บน Dashboard และจำนวนยังไม่ได้อ่านทุกโปรเจกต์, กรองโปรเจกต์/สัปดาห์/สถานะ, ค้นหา, ตอบกลับ, ไปยังงาน, ลบ และอ่านทั้งหมดแล้ว. จำนวนรวมข้อความตอบกลับด้วย. อ่านแล้วแยกตามบัญชี Editor, เริ่มต้นความคิดเห็นเดิมทั้งหมดเป็นยังไม่ได้อ่าน. ตอบกลับหนึ่งระดับ; ตอบกลับข้อความย่อยจะเพิ่มในเธรดเดิม. ลบข้อความต้นทางจะลบข้อความตอบกลับด้วย. ความคิดเห็นอัปเดตผ่าน Realtime พร้อม fallback ทุก 30 วินาทีขณะเปิดแท็บ; สถานะอ่านของบัญชีซิงค์เมื่อกลับเข้าแท็บหรือรอบ polling โดยไม่เผยแพร่ตาราง read receipts. ไม่ใช่ browser push notification. ข้อจำกัด flood control เดิมยังคงอยู่. SQL ต้องรันเอง; ทดสอบจริงใน Incognito + Editor สองบัญชีหลังติดตั้ง.
+
+
+## Weekly Evidence v2 — release visibility and cache diagnostics
+- The weekly evidence management button is always visible when a week is displayed, but remains disabled unless the connected account is an Editor and the app is ready.
+- The header displays a static release identifier and a separate JavaScript runtime indicator. A missing release identifier suggests old HTML; a missing runtime indicator suggests a stale or failed script.
+- All local scripts and styles on the main/compatibility pages use a new version parameter. Explicit `v` and `build` URL parameters survive project loading.
+- After merging and successful Pages deployment, `tracker-weekly-evidence-v2.html` is a fresh diagnostic entry URL containing the same markup as `index.html`. It is a version-specific snapshot, not the canonical URL; future releases should use the main page.
+- No database changes; existing deletion permissions remain in effect.
