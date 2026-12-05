@@ -8,6 +8,14 @@ const MAX_IMAGE_BYTES=5*1024*1024;
 const ALLOWED_IMAGE_TYPES={ 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp' };
 let evidence=[],signedEvidence=new Map(),evidenceError=false;
 let comments;
+ // Keep the native picker outside the task cards: visibility/realtime refreshes replace
+ // #tasks.innerHTML, so an input inside a card can disappear before its change event.
+ const evidencePicker=document.createElement('input');
+ evidencePicker.type='file';evidencePicker.accept='image/jpeg,image/png,image/webp';
+ evidencePicker.multiple=true;evidencePicker.hidden=true;
+ document.body.append(evidencePicker);
+ let evidenceSelection=null;
+ const evidenceUploadFeedback=new Map();
 let passwordFlow=/(?:[?&#])type=(?:invite|recovery)(?:&|$)/.test(location.hash + location.search);
 const labels={not_started:'ยังไม่เริ่ม',in_progress:'กำลังดำเนินการ',completed:'เสร็จแล้ว'};
 const $=id=>document.getElementById(id);
@@ -132,9 +140,9 @@ function evidenceMarkup(t){
   }).join('');
   return '<section class="task-evidence"><h4>รูปภาพหลักฐาน ('+count+')</h4>'+
      (evidenceError?'<p class="evidence-note">ไม่สามารถโหลดรายการรูปหลักฐานได้ กรุณาลองรีเฟรช</p>':count?'<div class="evidence-grid">'+listing+'</div>':'<p class="evidence-empty">ยังไม่มีรูปภาพหลักฐาน</p>')+
-    (canEdit()?'<div class="evidence-upload"><h5>เพิ่มรูปหลักฐาน</h5><p class="evidence-note">JPG / PNG / WebP · รูปละไม่เกิน 5 MB · เลือกได้หลายรูป</p>'+
-      '<label class="upload-field">เลือกไฟล์รูปภาพ<input data-evidence-upload="'+esc(t.id)+'" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>'+
-      '<p class="evidence-note">รูปจะถูกอัปโหลดทันทีเมื่อเลือกไฟล์</p></div>':'')+
+    (user&&editor?'<div class="evidence-upload"><h5>เพิ่มรูปหลักฐาน</h5><p class="evidence-note">JPG / PNG / WebP · รูปละไม่เกิน 5 MB · เลือกได้หลายรูป</p>'+
+      '<button type="button" class="btn" data-evidence-choose="'+esc(t.id)+'"'+(canEdit()?'':' disabled')+'>เลือกไฟล์รูปภาพ</button>'+
+      '<p class="evidence-note" id="evidence-upload-status-'+esc(t.id)+'" role="status" aria-live="polite">'+esc(evidenceUploadFeedback.get(t.id)||'รูปจะถูกอัปโหลดทันทีเมื่อเลือกไฟล์')+'</p></div>':'')+
   '</section>';
 }
 function card(t){
@@ -255,38 +263,82 @@ async function loadEvidence(){
    if(!signed.error&&signed.data?.signedUrl)signedEvidence.set(row.id,signed.data.signedUrl);
  }
 }
-async function uploadEvidence(input){
- if(!canEdit())throw Error('ไม่มีสิทธิ์เพิ่มรูป');
- const taskId=input.dataset.evidenceUpload;
- if(!tasks.some(t=>t.id===taskId))throw Error('ไม่พบข้อกำหนด');
- const fileList=[...input.files];
- if(!fileList.length)return;
- if(evidence.filter(r=>r.task_id===taskId).length+fileList.length>30)throw Error('จำกัดไม่เกิน 30 รูปต่อข้อ');
- for(const file of fileList){
-   if(!ALLOWED_IMAGE_TYPES[file.type])throw Error('รองรับเฉพาะ JPG, PNG, WebP');
-   if(!file.size||file.size>MAX_IMAGE_BYTES)throw Error('รูปต้องมีขนาด 1 byte ถึง 5 MB');
- }
- busy=true;permissions();tell('กำลังอัปโหลดรูปภาพ '+fileList.length+' รูป…');
- try{
-   for(const file of fileList){
-     const filePath=taskId+'/'+crypto.randomUUID()+'.'+ALLOWED_IMAGE_TYPES[file.type];
-     const stored=await db.storage.from(BUCKET).upload(filePath,file,{
-       contentType:file.type,cacheControl:'3600',upsert:false
-     });
-     accepted(stored);
-     const inserted=await db.from(E).insert({
-       task_id:taskId,file_path:filePath,file_name:file.name.slice(0,250),
-       mime_type:file.type,bytes:file.size,caption:'',uploaded_by:user.id
-     });
-     if(inserted.error){
-       await db.storage.from(BUCKET).remove([filePath]);
-       throw new Error('บันทึกข้อมูลหลักฐานไม่สำเร็จ: '+inserted.error.message);
-     }
-   }
-   await loadEvidence();
-   render();
-   tell('บันทึกหลักฐาน '+fileList.length+' รูปลง Supabase แล้ว');
- }finally{busy=false;render();}
+function uploadFeedback(taskId,message,error=false){
+  evidenceUploadFeedback.set(taskId,message);
+  const node=$('evidence-upload-status-'+taskId);
+  if(node)node.textContent=message;
+  tell(message,error);
+}
+function chooseEvidence(taskId){
+  if(!canEdit()||!tasks.some(t=>t.id===taskId))return;
+  evidenceSelection={taskId,projectId,weekId,actorId:user.id};
+  evidencePicker.value='';
+  evidencePicker.click();
+}
+evidencePicker.addEventListener('cancel',()=>{evidenceSelection=null;evidencePicker.value='';});
+evidencePicker.addEventListener('change',()=>{
+  // Capture File objects synchronously, before any asynchronous work or rerender.
+  const selection=evidenceSelection,files=Array.from(evidencePicker.files||[]);
+  evidenceSelection=null;evidencePicker.value='';
+  if(!selection||!files.length)return;
+  const {taskId,actorId}=selection;
+  if(!canEdit()||user.id!==actorId||projectId!==selection.projectId||weekId!==selection.weekId||
+     !tasks.some(t=>t.id===taskId&&t.week_id===weekId)){
+    tell('ยังไม่ได้อัปโหลด '+files.length+' รูป: งานหรือสิทธิ์เปลี่ยนไป กรุณาเลือกใหม่',true);return;
+  }
+  uploadFeedback(taskId,'เลือกแล้ว '+files.length+' รูป · กำลังตรวจสอบ…');
+  void uploadEvidence(taskId,files,actorId).catch(error=>{
+    uploadFeedback(taskId,'อัปโหลดไม่สำเร็จ ('+files.length+' รูป): '+error.message,true);
+  });
+});
+async function uploadEvidence(taskId,fileList,actorId){
+  if(!canEdit()||user.id!==actorId)throw Error('ไม่มีสิทธิ์เพิ่มรูป');
+  if(!tasks.some(t=>t.id===taskId))throw Error('ไม่พบข้อกำหนด');
+  if(!fileList.length)return;
+  for(const file of fileList){
+    if(!ALLOWED_IMAGE_TYPES[file.type])throw Error('รองรับเฉพาะ JPG, PNG, WebP');
+    if(!file.size||file.size>MAX_IMAGE_BYTES)throw Error('รูปต้องมีขนาด 1 byte ถึง 5 MB');
+  }
+  busy=true;
+  let saved=0, failure=null, refreshWarning=false;
+  try{
+    permissions();
+    for(const button of $('tasks').querySelectorAll('[data-evidence-choose]'))button.disabled=true;
+    // The local evidence array may be reloading when a native picker closes.
+    // Use the current server count for the existing 30-image limit.
+    const countResult=await db.from(E).select('id',{count:'exact',head:true}).eq('task_id',taskId);
+    accepted(countResult);
+    if(!Number.isInteger(countResult.count))throw Error('ตรวจสอบจำนวนรูปเดิมไม่ได้');
+    if(countResult.count+fileList.length>30)throw Error('จำกัดไม่เกิน 30 รูปต่อข้อ');
+    for(const file of fileList){
+      if(!user||user.id!==actorId||!editor)throw Error('บัญชีหรือสิทธิ์เปลี่ยนไป');
+      uploadFeedback(taskId,'กำลังอัปโหลดรูปที่ '+(saved+1)+'/'+fileList.length+' · สำเร็จ '+saved+' รูป');
+      const filePath=taskId+'/'+crypto.randomUUID()+'.'+ALLOWED_IMAGE_TYPES[file.type];
+      const stored=await db.storage.from(BUCKET).upload(filePath,file,{
+        contentType:file.type,cacheControl:'3600',upsert:false
+      });
+      accepted(stored);
+      const inserted=await db.from(E).insert({
+        task_id:taskId,file_path:filePath,file_name:file.name.slice(0,250),
+        mime_type:file.type,bytes:file.size,caption:'',uploaded_by:actorId
+      });
+      if(inserted.error){
+        await db.storage.from(BUCKET).remove([filePath]);
+        throw new Error('บันทึกข้อมูลหลักฐานไม่สำเร็จ: '+inserted.error.message);
+      }
+      saved++;
+    }
+  }catch(error){failure=error;}
+  finally{
+    if(saved){
+      try{await loadEvidence();refreshWarning=evidenceError;}catch(_){refreshWarning=true;}
+    }
+    busy=false;render();
+  }
+  const message=(failure?'อัปโหลดสำเร็จ '+saved+'/'+fileList.length+' รูป · หยุดอัปโหลด: '+failure.message:
+    'อัปโหลดสำเร็จ '+saved+'/'+fileList.length+' รูป')+
+    (refreshWarning?' · โหลดรายการรูปใหม่ไม่สำเร็จ กรุณารีเฟรช':'');
+  uploadFeedback(taskId,message,Boolean(failure||refreshWarning));
 }
 async function deleteEvidence(id){
  if(!(ready&&user&&editor))throw Error('ไม่มีสิทธิ์ลบหลักฐาน');
@@ -445,6 +497,8 @@ $('tasks').addEventListener('change',e=>{
  void save(async()=>{affected(await db.from(T).update({status:s.value,updated_at:new Date().toISOString()}).eq('id',s.dataset.status).select('id'));},'เปลี่ยนสถานะแล้ว');
 });
 $('tasks').addEventListener('click',e=>{
+ const choose=e.target.closest('[data-evidence-choose]');
+ if(choose){chooseEvidence(choose.dataset.evidenceChoose);return;}
  const comment=e.target.closest('[data-open-comments]');
  if(comment){comments.openTask(comment.dataset.openComments);return;}
  const edit=e.target.closest('[data-edit-task]');
@@ -468,11 +522,6 @@ $('tasks').addEventListener('click',e=>{
   if(value.length>10000)return tell('โน้ตต้องไม่เกิน 10,000 ตัวอักษร',true);
   void save(async()=>{affected(await db.from(T).update({note:value,updated_at:new Date().toISOString()}).eq('id',note.dataset.saveNote).select('id'));},'บันทึกโน้ตแล้ว');
  }
-});
-$('tasks').addEventListener('change',e=>{
- const input=e.target.closest('input[data-evidence-upload]');
- if(!input)return;
- void uploadEvidence(input).catch(error=>tell('อัปโหลดไม่สำเร็จ: '+error.message,true));
 });
 comments=window.createFitmCommentCenter({
  db,esc,accepted,affected,
